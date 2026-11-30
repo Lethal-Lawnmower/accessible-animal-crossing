@@ -122,6 +122,10 @@ booting the game.
 - 2026-11-06, user: reuse the existing public repository
   `Lethal-Lawnmower/accessible-animal-crossing`. The rewrite lives on its own
   branch, `rewrite`. The old `master` branch is left unchanged.
+- 2026-11-30, user: re-check the old navigation research against this
+  source before designing navigation, using three subagents. The subagents
+  only read source; results are reviewed and recorded in
+  [navigation-research.md](navigation-research.md).
 
 ## Next steps
 

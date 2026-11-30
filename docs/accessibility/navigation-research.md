@@ -58,6 +58,9 @@ Older material (May 2026, several parts corrected by the audit above):
 
 ## What the engine actually does (summary of the old findings)
 
+This is the old project's picture. Where the 2026-11-30 re-check below
+found a difference, the re-check wins; the main ones are marked here.
+
 Labels: *source* means read in the code; *tested* means original functions
 compiled in a small test with supplied inputs; *live* means seen in a running
 game. None of it was checked against this repository's build yet, apart from
@@ -94,7 +97,10 @@ equally distant walls it repeats or skips walls. Live captures never had more
 than 7 walls, so it does not explain old failures. Track it; do not "fix"
 game behaviour.
 
-**Acre crossing is a scripted transition** (source). It needs stick strength
+**Acre crossing is a scripted transition** (source; *corrected 2026-11-30*:
+the 0.65 is per stick axis, the 40 degrees is body facing, and with the
+port's borderless acres setting, on by default, there is no scripted
+crossing at all). It needs stick strength
 above 0.65, facing within about 40 degrees of the edge, an eligible boundary,
 and no NPC within 6 units; then the game moves the player itself over 36
 updates. Gentle steering may never trigger it.
@@ -113,7 +119,7 @@ field.
 **Buildings have separate entry rules** (source, tested). Each building has a
 different position offset, entry circle, required facing and action:
 shops need the player still walking into the door; the post office and Able
-Sisters need A; the museum and police station need the player to accept a
+Sisters need facing plus A (*facing added 2026-11-30*); the museum and police station need the player to accept a
 door request; resident houses check the item in front plus A; player houses
 depend on which of the four slots it is. The old navigator aimed at wrong
 points for three shop stages and then rounded targets to tile centres, which
@@ -145,6 +151,123 @@ called freely to test a planned route.
 - Pathfinder limits (non-optimal heuristic, a full heap dropping entries,
   64-segment cap) could truncate routes silently.
 
+## Re-check against this source (2026-11-30)
+
+Source reading only, by three read-only subagents at the user's request,
+reviewed here; surprising points were re-read by hand (marked *checked*).
+Nothing was built or run for this pass. Line numbers are this repository's.
+
+**Which files count.** `CMakeLists.txt:164` drops every `src/AUS/` file, so the
+PC build uses the non-AUS copies. The old research sometimes cited the AUS
+copy (*checked*). `BUGFIXES` is defined globally (`CMakeLists.txt:110`), so
+`#ifdef BUGFIXES` branches are what runs.
+
+### Ground and wall collision
+
+| Old claim | Result | Where |
+|---|---|---|
+| Ground correction and downhill-follow rule | Confirmed | `src/game/m_collision_bg.c:381-419` |
+| "old ground height" is actor height plus offset, not terrain | Confirmed | `m_collision_bg.c:1829-1830` |
+| Per-triangle materials in one tile | Partly: wood bridge and river bank split by triangle; **stone bridge does not** (always stone) | `m_collision_bg.c:1498-1606` |
+| Height from four triangles, not a smooth blend | Confirmed | `m_collision_bg.c:232-252, 1284-1376` |
+| Three height queries with different tie rules | Confirmed; general and ground-pass break ties differently, water uses a third | `m_collision_bg_info.c_inc:21-44`, `m_collision_bg_water.c_inc:1-33`, `m_collision_bg.c:1689-1712` |
+| Player wall passes: distance, ordered endpoints, crossing | Confirmed; non-player order differs | `m_collision_bg.c:1120-1220` |
+| Touch without push; two contact slots | Confirmed (touch band 2.7 units; a third direction is dropped) | `m_collision_bg.c:503-527, 844-851`; `include/m_collision_bg.h:324` |
+| Wall-priority shift bug | Confirmed, and earlier than thought: the shift is 32-bit, so it breaks from 31 walls | `m_collision_bg.c:1076-1118` |
+| Connecting walls between neighbouring trees and rocks | Confirmed, includes diagonals, only when on the ground | `m_collision_bg_wall.c_inc:599-662` |
+| Collision code uses shared scratch and moves actors | Confirmed; `mCoBG_ScrollCheck` tests one endpoint in a 3x3 area, not a route | `m_collision_bg.c:60-62, 1224-1282`; `m_collision_bg_info.c_inc:116-186` |
+| Temporary growing circles (digging, signs) | Confirmed; three slots | `m_collision_bg_column.c_inc:1-134` |
+| Chopping changes collision | Confirmed; the stump itself blocks as a column (radius 10 or 18) | `m_collision_bg_rewrite.c_inc:42-74`, `m_collision_bg_column.c_inc:207-224` |
+
+New findings that the old research missed:
+
+- **Only 16 column slots, filled by every tile scanned** (*checked*,
+  `m_collision_bg_column.c_inc:290-304`, array at `m_collision_bg.c:49`).
+  The slot counter advances for every tile, empty or not. With a 5x5 or 7x7
+  scan, trees and rocks after the 16th tile are not checked at all. The AUS
+  copy counts only real columns, but the PC build doesn't use it. When the
+  larger scan is used (it depends on the check range,
+  `m_collision_bg.c:1803`) and whether it matters for the player in practice
+  is not yet known. Either way, our model must follow the game as built, not
+  an idealised version.
+- **The player skips all wall checks above 100 units of movement per frame**
+  (*checked*, `m_collision_bg.c:1233`).
+- Columns are ignored when the previous position was already inside them,
+  and short columns (top less than 3 above the feet) are ignored.
+  Column sizes: trees +30 to +80 high; rock +31.5; mailbox radius 15; sign
+  radius 10 (`m_collision_bg_column.c_inc:207-310`).
+- `mCoBG_VirtualBGCheck` (`m_collision_bg.c:1954`) runs a full check on a
+  dummy actor. It could test one step ahead, but shares the scratch memory.
+
+### Player movement, acre crossing and town data
+
+| Old claim | Result | Where |
+|---|---|---|
+| Frame order: frame count, object collision, clear, actor updates | Confirmed; only while no menu is open, and some actors move only when not culled | `src/game/m_play.c:526-535`, `src/game/m_actor.c:496-572` |
+| Actor deletion is staged; items can return to the field | Confirmed; the return write does not set the change flag | `m_actor.c:171-178, 867-923` |
+| Walk turning, target speed 4.875/7.5, squared slope factor, cosine cut | Confirmed | `src/game/m_player_main_walk.c_inc:131-221` |
+| Accelerate 0.609, brake 0.32625 per update | **Differs on PC**: both are multiplied by the frame-time factor | `m_player_main_walk.c_inc:184, 189` (*checked*) |
+| Position update adds half of speed plus collision push | **Differs on PC**: also multiplied by the frame-time factor | `m_actor.c:103-112` |
+| Postman wings push within 60 units | Confirmed; NPCs are eligible too, not only the player | `src/actor/npc/ac_npc_post_man_move.c_inc:158-175` |
+| Run and dash reuse walking; dashing can erase flowers | Confirmed (1 in 4 chance per footstep on a flower) | `src/bg_item/bg_item_common.c_inc:87-114` |
+| Acre crossing: stick above 0.65, facing within 40 degrees, no NPC within 6 units | **Differs**: 0.65 is per stick axis; the 40 degrees is the player's facing, not the stick | `src/game/m_player_common.c_inc:1526-1736, 3671-3723` |
+| Town and items exist in RAM before the first save | Confirmed | `include/m_common_data.h:345`, `src/game/m_field_make.c:1434-1528` |
+| Villager house one tile north of its recorded home tile | Confirmed | `src/game/m_npc.c:2752-2754` |
+| Player-house ownership set during house selection | **Differs**: set after the guide leaves, at the end of the intro | `src/actor/ac_intro_demo_move.c_inc:172` |
+| Some field writes skip the change flag; reading clears it | Confirmed | `src/game/m_field_info.c:1309-1321, 1567-1571` |
+| Tile 40 units, acre 16 by 16 tiles, 7x10 table, 5x6 playable | Confirmed | `include/m_field_info.h`, `include/m_field_make.h` |
+
+New findings that the old research missed (the old project used port
+0.9.3, before these features):
+
+- **Borderless acres** (*checked*, `src/game/m_player_lib.c:16-28`,
+  `pc/src/acgc_settings.cpp:343-362`). A port setting, **on by default**
+  (`gameplay.borderlessAcres`, `pc/src/acgc_settings.cpp:241`). When it is
+  on (outside the first intro and title demo), there is no scripted acre
+  crossing: the player just walks over, crossing is detected by the acre
+  number changing, walking uses a different collision variant, and actors
+  stay loaded further away. The new navigation must handle both settings.
+- **Variable frame time** (*checked*, `src/graph.c:424-440`). Movement is
+  scaled by real elapsed time (capped at 4 frames' worth; the speed-up
+  option multiplies it). Some braking constants are not scaled, so stopping
+  distance depends on frame rate. Navigation must work from positions, never
+  from frame counts.
+
+### Buildings, villagers and furniture
+
+The build is the USA version (`CMakeLists.txt:107`). Offsets are from the
+building actor's position; facing is the player's body facing. All checks
+were read in source; none were tried in a running game.
+
+| Building | Entry rule in this source | Change from old notes |
+|---|---|---|
+| Nook's Cranny | Within r²<550 of (-38,+42), facing 90-180°, walking with heading 90-180° and speed above 0, shop open | Confirmed; when closed, the same spot starts a "closed" talk |
+| Nook 'n' Go | r²<260 of (-14,+76) plus facing; r²<800 only opens the door | **Outer band was missing** (*checked*, `src/actor/ac_conveni_move.c_inc:56-79`) |
+| Nookway, Nookington's | r²<240 of (-38,+96) plus facing; r²<820 opens the door | Outer band was missing |
+| Post Office | r²<360 of (-40,+50), **facing 90-180°**, A pressed | **Facing was missing** (*checked*, `src/actor/ac_post_office_move.c_inc:89-96`) |
+| Able Sisters | As the Post Office, and **closed from 2:00 to 7:00** (A then gives a talk) | **Facing and hours were missing** (*checked*, `src/actor/ac_needlework_shop_move.c_inc:208-211`) |
+| Police Station | r²<1100 of (+24,+40), facing 180-270°, accept the door request | Confirmed |
+| Museum | r²<1100 of (0,+100), facing 135-225°, accept the door request | Confirmed |
+| Player house | Side from house number; r²<1600, a half-plane test, facing by side, A | **More conditions than recorded** (`src/actor/ac_my_house_move.c_inc:157-193`) |
+| Villager house | The tile in front must be that villager's house, plus A; if they are out, a talk instead | Confirmed (`src/actor/ac_house_move.c_inc:258-288`) |
+
+Also confirmed:
+
+- Buildings write their placeholder items into the field when they load
+  (`src/game/m_field_info.c:1323-1361`), without setting the change flag.
+- NPCs have collision check modes, can skip collision in cutscenes, and
+  arrive within 72 units by default. Identity uses the game's comparison of
+  four IDs (`src/game/m_npc.c:225-234`).
+- Furniture registers live position, rotation and uneven size; height for
+  standing on it is taken from the last matching registration, not the
+  highest; at most 5 contacts (`src/actor/ac_my_room.c:1015-1041`,
+  `src/game/m_collision_bg_move.c_inc`). In shops, furniture without collision
+  is still registered.
+- Each building sets its own ground height table, and the museum raises the
+  ground by 35, so the walkable ground around buildings comes from those
+  tables, not only from the field items.
+- Not yet checked: the Cranny's opening hours (`mSP_ShopOpen`).
+
 ## Requirements from the user (recorded in the old project, 2026-09-28)
 
 - Navigation must follow the live world: chopped trees, placed and removed
@@ -172,8 +295,8 @@ The old project left these open, and they are still open:
 
 ## Next steps for the rewrite
 
-1. Re-check the summary above against this source, one area at a time,
-   starting with world data in RAM and the player movement update.
+1. Done 2026-11-30 (source reading): see the re-check section. Still open:
+   the Cranny's opening hours, and nothing has been tried in a running game.
 2. Add passive logging hooks (no input injection) to record the player's
    per-frame movement stages and the local collision geometry.
 3. Decide the architecture with the user before writing the planner.
