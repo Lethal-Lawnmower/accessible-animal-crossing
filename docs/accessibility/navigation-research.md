@@ -268,7 +268,15 @@ Also confirmed:
   tables, not only from the field items.
 - Not yet checked: the Cranny's opening hours (`mSP_ShopOpen`).
 
-## Requirements from the user (recorded in the old project, 2026-09-28)
+## Requirements from the user
+
+2026-11-30, restated for the rewrite: the game must be fully playable by
+blind players, with free choice of what to do, where and how. Not a guided
+or on-rails experience. That needs navigation and routing that is flawless
+or very near it, and the user is willing to spend a long time on research
+to get there.
+
+Recorded in the old project, 2026-09-28:
 
 - Navigation must follow the live world: chopped trees, placed and removed
   items, moving villagers, shop upgrades, villagers moving in and out.
