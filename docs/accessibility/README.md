@@ -128,6 +128,9 @@ booting the game.
   source before designing navigation, using three subagents. The subagents
   only read source; results are reviewed and recorded in
   [navigation-research.md](navigation-research.md).
+- 2026-11-30, user: start a new game in a throwaway profile and record real
+  play with keyboard input; a real save may be used if needed (not needed
+  for the first capture; any save stays local and is never committed).
 
 ## Next steps
 

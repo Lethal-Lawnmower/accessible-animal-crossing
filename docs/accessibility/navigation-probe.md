@@ -146,6 +146,52 @@ snapshots, at most 5 colliders at once, all upright cylinders:
   same profile).
 - No collider reported hitting another during the demo.
 
+### Fifth capture: a new game with keyboard input (2026-11-30)
+
+The first capture of real play. Throwaway profile, no save loaded, nothing
+saved. Input was sent as keyboard presses to the game window: Enter at the
+title, Space to advance dialogue (first choice each time), typed names
+("jake", town "lake"), then W/A/S/D held for 2 to 4 seconds at a time on the
+station platform, out of the station, and around the four prologue houses,
+including walking into fences and past Tom Nook's boundary. About 9 minutes,
+32,470 rows; 123 geometry snapshots, 3,247 actor and collider lists, 4 item
+maps (one per scene), 118 item writes.
+
+Scenes in order: 33 (title), 19, 15, 7 (the town). Every dialogue line and
+choice was spoken (checked in the speech log).
+
+Measured, and matching the source reading:
+
+- Keyboard movement is always full stick strength (1.0), so walking
+  reaches 4.875 and stays there; no dash was used.
+- Acceleration per update divided by the frame-time factor: median
+  **0.6090** (78 samples). Braking: median **-0.3262** (217 samples). Both
+  match `0.609 * dt` and `0.32625 * dt` in `m_player_main_walk.c_inc`.
+- Distance moved per frame divided by (speed x frame-time factor): median
+  **0.5000** (253 samples), matching the half-speed position update.
+- Frame-time factor ranged 0.04 to 3.82: long frames happen during scene
+  loads, so per-frame movement really does vary.
+- Borderless acres (`wade_disabled`) was on in scenes 19 and 15 and off in
+  the town during the prologue, matching the rule that it is disabled
+  during the first intro.
+- The player's collision scan was 3x3 tiles in all 123 snapshots.
+
+New observations, not yet explained:
+
+- Walking into fences produced wall contact in 2,081 rows, yet the wall
+  stage never moved the player (0 pushes). In 995 rows with input and wall
+  contact the player did not move at all, while `speed` stayed at 4.875.
+  In 236 rows the player slid along the wall. So the game stops the player
+  at walls without a push at the stage the probe measures. Hypothesis, to
+  check next: the player's own movement code uses the previous frame's
+  wall contact to cancel or redirect velocity before the collision check.
+  Either way, **speed is not a sign of progress**: a navigator must compare
+  positions.
+- 3,447 rows had input but no movement during action 65 (a scripted
+  conversation, for example Tom Nook stopping the player at the prologue
+  boundary). Input during scripted moments is ignored, which a navigator
+  must treat as "not in control", not "blocked".
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
@@ -153,4 +199,8 @@ snapshots, at most 5 colliders at once, all upright cylinders:
 - One row per frame records only the last collision check if there were
   several (none seen yet).
 - Sphere and triangle colliders are logged by type only (none seen yet).
+- Where exactly wall contact stops the player is not yet located (see the
+  fifth capture).
+- Not captured yet: indoors, furniture, dashing, digging, borderless acre
+  crossing in normal play, villagers walking into the player.
 - Profile numbers are logged raw; naming them is analysis work.
