@@ -380,6 +380,37 @@ and Able Sisters are still unrecorded.
 - Pushes: town walls median 1.53 (4,812 frames), house walls 2.23, columns
   2.27.
 
+### Tenth capture: public buildings (2026-11-30, recording subagent)
+
+New game with `ACC_NAV_JUDGE=1`, nothing saved, 90,603 rows. Got the job
+and uniform at Nook's Cranny first, then entered and left Able Sisters
+(scene 46) and the museum (scene 35). The post office and police station
+were not reached.
+
+- **Judge (re-run here):** exact in 88,943 of 88,943 frames, including
+  39,485 wall-contact and 4,226 wall-push frames.
+- **Museum: walk-in.** It fired while running straight north, with no
+  wall contact and no button, 126.7 units from the museum actor (offset
+  -18, +125). The source reads as "the museum requests the door and the
+  player must accept"; in practice walking into the zone was enough. The
+  scripted walk (97 frames) pulled the player to the actor's x.
+- **Nook's Cranny:** fired while running at heading 135, before any wall
+  contact, 79 units from the shop actor: a trigger zone, as the source
+  says.
+- **Able Sisters:** walking into the door did nothing; after standing at
+  the door, an A press (timing in the input log, not a logged button)
+  started a 158-frame door walk without a knock. Entry about 76 units
+  from the actor.
+- **Houses:** knock (47-48 frames) then a 157-frame door walk.
+- **Exits:** walking onto the mat starts the exit action (shop z 300.9,
+  museum z 462, larger room); leaving Able Sisters goes into the goodbye
+  talk first, with no exit action. Everyone appears outside with a 64-72
+  frame come-out action.
+- Building scene numbers seen: 6 villager house, 9 Nook's Cranny, 20
+  player house, 35 museum, 46 Able Sisters. Structure actor profiles:
+  42 shop, 182 museum, 143 Able Sisters (from screenshots, not yet matched
+  in source).
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,

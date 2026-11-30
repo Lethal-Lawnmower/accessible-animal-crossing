@@ -404,7 +404,7 @@ Established, with the level of evidence:
   18 from furniture edges; sliding keeps the along-wall part. Rivers and
   cliffs signal contact through `hit_attr_wall`, not `hit_wall`.
 - **The game's own collision can be the judge** (measured): exact in every
-  one of about 85,000 frames tested, including real play.
+  one of about 174,000 frames tested, including two real-play sessions.
 - **Whole-town data is in memory** (source): terrain and items for every
   acre; walls can be rebuilt from tile data; far buildings need their
   footprint applied by the planner.
@@ -413,7 +413,8 @@ Established, with the level of evidence:
 
 Open, needing more work:
 
-- Public buildings other than the shop (need the job and uniform first).
+- Post office and police station entries (museum, Able Sisters and the
+  shop are recorded; the museum turned out to be walk-in in practice).
 - Flower trampling (needs a town with flowers), digging and holes.
 - Judge on/off non-interference test (needs repeatable input).
 - Standing clamp at acre edges; the unexplained shop-corner movement.
