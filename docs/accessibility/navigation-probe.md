@@ -216,9 +216,17 @@ compared. Source (read by a subagent, checked here) and data now agree:
   player moved before the collision check in 3,824 frames (entry differs
   from the start-of-frame position), as the order above says.
 - So: the game moves the player into the wall, then pushes them back out
-  along the wall. Walking straight in cancels the move; walking at an angle
-  leaves the sliding part (inferred from the push code, not yet measured
-  per angle).
+  along the wall normal.
+- Per-angle check of the same capture (second subagent, scripts kept in
+  scratch only): of 547 single-wall frames with full stick, all 328 full
+  stops were within 5 degrees of walking straight into the wall, and the
+  push exactly cancelled the step (push / step = 1.000; exit equals the
+  start-of-frame position). Of the 219 frames that kept moving, 170 were
+  80-95 degrees off (walking along the wall) and the rest in between, with
+  a partial push. Corners split the push between the two wall slots.
+- `hit_wall` is a bit field (contact plus direction bits), so test it for
+  non-zero, not for 1. Wall contact occurred only in actions 7, 8 and 9
+  (not yet named).
 
 ## Limits
 
