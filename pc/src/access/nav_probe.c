@@ -14,6 +14,7 @@
 #include "access/nav_probe.h"
 
 #include "m_actor.h"
+#include "m_camera2.h"
 #include "m_common_data.h"
 #include "m_collision_obj.h"
 #include "m_field_info.h"
@@ -47,6 +48,10 @@ static unsigned s_frame; /* game_frame of the last written row */
 static NavProbeVec s_stage[ACC_NAV_BG_STAGE_NUM];
 static int s_stage_seen[ACC_NAV_BG_STAGE_NUM];
 static int s_bg_calls;
+/* Push from other characters' cylinders, read at the collision entry stage:
+ * Actor_position_move has already added it, and it is cleared after the
+ * player's update, so this is the only point where it is visible. */
+static float s_push_x, s_push_z;
 
 static unsigned long long s_geom_hash;
 static unsigned long long s_move_bg_hash;
@@ -89,7 +94,7 @@ static int probe_enabled(void) {
             snprintf(events_path, sizeof(events_path), "%s.events.jsonl", path);
             s_events = open_write(events_path);
             if (s_file) {
-                fputs("frame,dt,scene,block_x,block_z,wade_disabled,time_sec,"
+                fputs("frame,dt,scene,block_x,block_z,wade_disabled,time_sec,camera_angle,dash_held,push_x,push_z,"
                       "stick_x,stick_y,stick_r,stick_angle,action,item_in_front,"
                       "x,y,z,last_x,last_y,last_z,heading,facing,speed,"
                       "vel_x,vel_y,vel_z,ground_y,on_ground,in_water,on_move_bg,"
@@ -133,6 +138,8 @@ void acc_nav_probe_bg_stage(struct actor_s* actor, int stage) {
     if (stage == ACC_NAV_BG_ENTRY) {
         s_bg_calls++;
         memset(s_stage_seen, 0, sizeof(s_stage_seen));
+        s_push_x = actor->status_data.collision_vec.x;
+        s_push_z = actor->status_data.collision_vec.z;
     }
     s_stage[stage].x = actor->world.position.x;
     s_stage[stage].y = actor->world.position.y;
@@ -176,8 +183,9 @@ void acc_nav_probe_geometry(int scan_size, const AccNavUnit* units, int unit_cou
     fprintf(s_events, "{\"t\":\"geom\",\"frame\":%u,\"scan\":%d,\"units\":[", s_frame + 1, scan_size);
     for (i = 0; i < unit_count; i++) {
         const AccNavUnit* u = &units[i];
-        fprintf(s_events, "%s[%d,%d,%d,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%u]", i ? "," : "", u->ut_x, u->ut_z,
-                u->attribute, u->item, u->left_up, u->left_down, u->right_down, u->right_up, u->base, u->slate);
+        fprintf(s_events, "%s[%d,%d,%d,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%u,%d]", i ? "," : "", u->ut_x, u->ut_z,
+                u->attribute, u->item, u->left_up, u->left_down, u->right_down, u->right_up, u->base, u->slate,
+                u->centre_raw);
     }
     fputs("],\"walls\":[", s_events);
     for (i = 0; i < wall_count; i++) {
@@ -372,8 +380,9 @@ void acc_nav_probe_frame(struct game_play_s* play) {
     }
     s_frame = (unsigned)play->game_frame;
 
-    fprintf(s_file, "%u,%.4f,%d,%d,%d,%d,%d,", s_frame, dt, (int)Save_Get(scene_no), bx, bz,
-            (int)mPlib_IsWadeDisabled(), (int)Common_Get(time.now_sec));
+    fprintf(s_file, "%u,%.6f,%d,%d,%d,%d,%d,%d,%d,%.4f,%.4f,", s_frame, dt, (int)Save_Get(scene_no), bx, bz,
+            (int)mPlib_IsWadeDisabled(), (int)Common_Get(time.now_sec), (int)(u16)getCamera2AngleY(play),
+            mPlib_CheckButtonOnly_forDush() ? 1 : 0, s_bg_calls ? s_push_x : 0.0f, s_bg_calls ? s_push_z : 0.0f);
     fprintf(s_file, "%.4f,%.4f,%.4f,%d,%d,%u,", mcon->move_pX, mcon->move_pY, mcon->move_pR,
             (int)(u16)mcon->move_angle, player->now_main_index, (unsigned)player->item_in_front);
     fprintf(s_file, "%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%.4f,", a->world.position.x, a->world.position.y,

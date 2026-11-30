@@ -51,6 +51,9 @@ output: keep them out of the repository.
 | wade_disabled | `mPlib_IsWadeDisabled()`: 1 when borderless acres is active |
 | stick_x, stick_y, stick_r, stick_angle | game controller state `mcon.move_*` |
 | time_sec | game clock, seconds since midnight (`time.now_sec`) |
+| camera_angle | `getCamera2AngleY` (0-65535); the stick-to-world mapping uses it |
+| dash_held | 1 while the dash button is held (`mPlib_CheckButtonOnly_forDush`) |
+| push_x, push_z | push from other characters' cylinders this frame (`status_data.collision_vec`, read at the collision entry stage) |
 | action | player main action index (`now_main_index`) |
 | item_in_front | field item the game considers in front of the player |
 | x, y, z / last_x, last_y, last_z | position now and at the start of the frame |
@@ -70,7 +73,8 @@ One JSON object per line; `t` is the type, `frame` the CSV row it belongs to.
 - `geom`: the player's local collision data, written only when it differs
   from the last one. `scan` is the tile scan width (3, 5 or 7). `units`: per
   scanned tile `[ut_x, ut_z, attribute, item, left_up, left_down,
-  right_down, right_up, base, slate]`. `walls`, in the game's build order:
+  right_down, right_up, base, slate, centre_raw]` (`centre_raw`: the raw
+  tile centre height field, needed for the slope normal; added 2026-11-30). `walls`, in the game's build order:
   `[start_x, start_z, end_x, end_z, start_top, start_bottom, end_top,
   end_bottom, normal_angle, side_name, attribute_wall, moving]`.
   `column_count` and all 16 `columns` slots, empty ones included:
@@ -414,6 +418,46 @@ were not reached.
   player house, 35 museum, 46 Able Sisters. Structure actor profiles:
   42 shop, 182 museum, 143 Able Sisters (from screenshots, not yet matched
   in source).
+
+### Eleventh capture: post office and acre edges (2026-11-30, recording subagent)
+
+New game with `ACC_NAV_JUDGE=1`, nothing saved, 99,419 rows, with a key
+log so button presses can be matched to frames.
+
+- **Judge (re-run here):** exact in 98,156 of 98,156 frames. Where the two
+  variants differ, the per-acre clamp applied only in the title demo and
+  scripted prologue walks (borderless off); in town with borderless on the
+  game never clamped.
+- **Post office (scene 14): A at the door, no knock.** Walking in failed
+  five times. The A press that worked was made standing 76 units from the
+  post office actor at offset (-41.9, +63.5); one that failed was at
+  (-31.8, +73.7). Checked here against the source rule (r squared < 360
+  around (-40, +50), facing 90-180 degrees,
+  `ac_post_office_move.c_inc:89-96`): the working spot gives 186, the
+  failing one 629. The live result matches the source exactly. 157-frame
+  door walk. No furniture registered inside.
+- **Nook's Cranny again:** fired at 79 units out along the door axis, 3 to
+  the side; a stop 40 units to the side did not fire.
+- **Villager house:** five A presses at Bitty's door did nothing (one read
+  the sign instead). Bitty was outside at the time; the source has an
+  "out" check that should give a talk instead (`aHUS_odekake_check`), so
+  this is not explained yet. No furniture comparison was possible.
+- **Acre edges, standing still (borderless on):** 132 standing stops of a
+  second or more, in all four directions, before and after the lines,
+  as close as 1.12 units: the player never moved. The single 18-unit
+  clamp seen in the ninth capture is not reproduced; borderless play does
+  not seem to clamp while standing.
+- **Police station** not reached (cliffs); **flowers** not found again.
+- Field item writes: 507, none caused by the player moving; the ones near
+  the player were building placeholder swaps during door walks.
+
+### Predictor columns check (2026-11-30)
+
+Title-demo run after adding `camera_angle`, `dash_held`, `push_x/z`,
+`centre_raw` and six-decimal `dt`: all columns written (camera constant
+at 32768, no dash or pushes in the demo as expected, centre heights
+present in all 197 geometry snapshots); the judge stayed exact (4,429 of
+4,429).
 
 ## Limits
 

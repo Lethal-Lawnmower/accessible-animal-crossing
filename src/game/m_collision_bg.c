@@ -1948,6 +1948,7 @@ static void acc_nav_probe_dump_geometry(const mCoBG_ActorInf_c* actor_info) {
         units[i].right_up = u->rightUp_offset;
         units[i].base = u->base_height;
         units[i].slate = u->slate_flag;
+        units[i].centre_raw = u->collision != NULL ? (int)u->collision->data.center : -1;
     }
     for (i = 0; i < wall_count; i++) {
         const mCoBG_unit_vec_info_c* w = &l_VecInf.unit[i];

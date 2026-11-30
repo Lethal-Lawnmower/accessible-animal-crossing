@@ -39,6 +39,8 @@ typedef struct {
     unsigned item;       /* field item on the tile */
     float left_up, left_down, right_down, right_up, base;
     unsigned slate;      /* slate (slope) flag */
+    int centre_raw;      /* raw tile centre height field (collision data.center), -1 if unknown;
+                            needed for the slope normal, not the average of the corners */
 } AccNavUnit;
 
 /* One wall segment in the order the game built it. */
