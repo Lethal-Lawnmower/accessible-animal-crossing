@@ -228,6 +228,49 @@ compared. Source (read by a subagent, checked here) and data now agree:
   non-zero, not for 1. Wall contact occurred only in actions 7, 8 and 9
   (not yet named).
 
+### Sixth capture: indoors (2026-11-30, recording subagent)
+
+New game in a throwaway profile, nothing saved, 73,685 rows. Reached the
+chosen prologue house (scene 20, `SCENE_MY_ROOM_S`) and a villager's house
+(scene 6, `SCENE_NPC_HOUSE`). Nook's shop (scene 9) was **not** reached: the
+subagent mistook a villager's house for it and ran out of time.
+
+- **Splitting runs:** `frame` restarts at 1 in each scene, and the `scene`
+  column changes one row early. Split on the frame reset.
+- **Action numbers** (from the enum in `include/m_player.h`): 7 wait,
+  8 walk, 9 run (full keyboard stick reaches the run state at 4.875),
+  16 door going in, 17 coming out, 18 stepping onto the indoor exit,
+  65 talk, 74/75/79 demo wait/walk/train, 100 knock.
+- **Indoor geometry:** 3x3 scan, walls on the 40-unit grid (top 310,
+  bottom 40), no columns. The player's house spans x 98-142, z 58-262 for
+  the player's centre; the villager house x 58-262, z 98-302 with a door
+  alcove.
+- **Furniture** (`move_bg`): registered once when the room loads. Each piece
+  appears in the geometry as four "moving" walls. House: 2 pieces, 40x40.
+  Villager house: 12 pieces, mostly 40x40, two 80 wide (one rotated), one
+  a 32-high desk. **The old room's furniture stays registered for about 73
+  frames after walking out**, during the come-out animation.
+- **Indoor walls push the same way as outdoors** (measured here as exit
+  minus wall, median 2.37-2.38 units: 761 frames in the house, 1,926 in the
+  villager house, 2,098 in town). The subagent's own "0 pushes indoors"
+  used the wrong stages and is not a finding.
+- **Columns:** two radius-15 columns by the prologue houses (likely the
+  mailboxes) pushed the player straight out from their centre, holding the
+  player's centre at radius 15 + 18 from it.
+- **Diagonal walls:** the prologue houses have 45-degree walls (normals
+  8192 and 57344).
+- **Entering a house (A):** the player stops on the mat facing the door,
+  presses A, the knock action (100) plays, then a scripted walk (16) of
+  about 150 frames moves the player in. Facing was about 135 degrees at the
+  diagonal prologue house and exactly north at the villager house.
+  Walking into a villager's door without A does nothing, as the source says
+  (`ac_house_move.c_inc`: item in front plus A). Shops are different
+  (walk-in), not yet tried.
+- **Leaving:** walking toward the front wall switches to the exit action
+  (18) as soon as the player's centre reaches the wall minus 18 units.
+- **Blocked by a sign:** next to the villager's door the player was held by
+  a wall with normal 16384 (the sign) in 223 of 240 input frames.
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
