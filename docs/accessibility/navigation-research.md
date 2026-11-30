@@ -274,6 +274,50 @@ Also confirmed:
   tables, not only from the field items.
 - Not yet checked: the Cranny's opening hours (`mSP_ShopOpen`).
 
+## Using the game's own collision as the judge (2026-11-30)
+
+Source study by a read-only subagent; the key facts were re-read here
+(*checked*). Nothing built or measured yet.
+
+**Recommendation: a hybrid.** Let the game's own collision code decide
+where one step ends, through a small wrapper, and model only what happens
+before collision (turning, speed, frame time, slope, villager pushes). Do
+not re-implement the collision resolver: it is thousands of lines of
+order-dependent code, and the old project's independent models never became
+a full predictor.
+
+Why `mCoBG_VirtualBGCheck` cannot be used as it is
+(`src/game/m_collision_bg.c:2090`, *checked*):
+
+- It shares the file's scratch memory (`l_ActorInf`, `l_VecInf`,
+  `l_crtutInf`) with the real checks, and some later game calls read that
+  scratch without rebuilding it.
+- It writes contact records into registered furniture; the room code uses
+  those to decide when the player is pushing or pulling furniture.
+- It zeroes a dummy actor, whose profile number 0 is the player's
+  (`include/m_actor.h:790`, *checked*), so it runs the player branches,
+  including our probe's (the existing item-drop caller,
+  `src/game/m_tag_ovl.c:2624`, therefore also appears in probe logs when it
+  runs in the inventory).
+- It returns only the wall part of the correction; tree pushes are written
+  straight into the dummy's position, so the wrapper must read that.
+- It leaves out the player's previous-frame state, which changes the result:
+  previous ground and water flags, previous height, moving-platform state.
+
+What a safe wrapper needs (all inside `m_collision_bg.c`, PC only, marked):
+save and restore `l_ActorInf`, `l_VecInf`, `l_crtutInf` and each registered
+furniture contact record; seed the dummy from a copy of the real player;
+run the player check (and the per-acre edge clamp when borderless acres is
+off); read the dummy's final position; keep the probe from logging it; call
+it only at the end of a frame. Collision runs only on the game thread.
+Estimated cost a few microseconds per call (not measured).
+
+Proof planned: (1) at the end of each frame, re-run the frame's real step
+through the judge and require an exact match with what the game did, on
+every frame, including walls, corners, trees, furniture and acre edges; and
+run the same input with the judge on and off to show it disturbs nothing.
+(2) Then predict the next frame from the next input and compare.
+
 ## Requirements from the user
 
 2026-11-30, restated for the rewrite: the game must be fully playable by

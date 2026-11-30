@@ -136,6 +136,12 @@ booting the game.
   read source and captured data; the recording agents drive throwaway game
   profiles one at a time (one game window can take input) and do not edit
   or commit. Results are reviewed before they are recorded.
+- 2026-11-30, user: "tackle as much of it as you can, especially
+  navigation", working unattended while the user is at work. Taken as
+  authority to continue navigation research with subagents: read-only
+  source research, recording runs in throwaway profiles (one at a time),
+  and research documentation. Not taken as approval to choose the final
+  navigation design or controls; those stay the user's decision.
 
 ## Next steps
 
