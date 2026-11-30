@@ -200,8 +200,9 @@ New findings that the old research missed:
   (*checked*, `m_collision_bg.c:1233`).
 - Columns are ignored when the previous position was already inside them,
   and short columns (top less than 3 above the feet) are ignored.
-  Column sizes: trees +30 to +80 high; rock +31.5; mailbox radius 15; sign
-  radius 10 (`m_collision_bg_column.c_inc:207-310`).
+  Column sizes: trees +30 to +80 high; rock +31.5; mailbox radius 15; placed
+  signboards radius 19 and only the reserved signboard spot radius 10
+  (*corrected 2026-11-30*, `m_collision_bg_column.c_inc:236-262`) (`m_collision_bg_column.c_inc:207-310`).
 - `mCoBG_VirtualBGCheck` (`m_collision_bg.c:1954`) runs a full check on a
   dummy actor. It could test one step ahead, but shares the scratch memory.
 
@@ -317,6 +318,59 @@ through the judge and require an exact match with what the game did, on
 every frame, including walls, corners, trees, furniture and acre edges; and
 run the same input with the judge on and off to show it disturbs nothing.
 (2) Then predict the next frame from the next input and compare.
+
+## What the game knows about the whole town (2026-11-30)
+
+Source study by a read-only subagent; key points re-read here (*checked*).
+Not yet confirmed in a running game.
+
+- **Terrain and items for every acre are in memory at once**, border acres
+  included: per-tile corner heights, slope flag and attribute
+  (`bg_info.collision`, copied from built-in templates at each scene load,
+  `src/game/m_field_make.c:121-133, 1216-1238`), and the field items
+  (`fg_info.items_p`, pointing into the save data in RAM). So routes can be
+  planned to far-away acres from data, not only near the player.
+- **Walls can be rebuilt from tile data.** The player's walls come from a
+  3x3 window: an edge wall wherever two neighbouring tiles' shared corner
+  heights differ, a crease wall inside slope tiles, one-way walls for
+  bridge and bank attributes (27-62) when on the ground, plus columns,
+  connecting walls, moving collision and temporary circles
+  (`m_collision_bg_wall.c_inc:76-560`). Edges with equal heights and no
+  one-way wall are crossable. The exact ordered wall pass should be reused,
+  not approximated.
+- **What blocks:** trees (radius 19, 30 to 80 high), stumps (10 or 18),
+  rocks (19), mailboxes (15), placed signboards (19), flags (19), holes
+  (19, only when on the ground), and raised tiles under fences, message
+  boards, the map board and music boards (40 to 70 units high). Flowers,
+  weeds, saplings, fruit, dropped items, buried items and shells do not
+  block (no collision code for them).
+- **Main hazard: buildings far away look like open ground.** A building's
+  raised footprint is written into the terrain only when its actor is
+  built (`aSHOP_set_bgOffset` in the shop constructor, `ac_shop.c:96`,
+  *checked*), actors exist only in the player's acre and nearby ones, and
+  the footprint is never removed afterwards (the shop's destructor only
+  undoes the position shift, `ac_shop.c:126-133`, *checked*). So live
+  terrain is a mix of "loaded at some point" and "still flat". A planner
+  must apply each building's static footprint table itself, found from
+  the building's field item. Player-house size and event-stall type choose
+  the table.
+- **Changes have no signal.** Item heights, stumps, building footprints and
+  structure placement all rewrite the terrain in place without any change
+  counter. Hook the writers or compare snapshots.
+- **Borderless acres:** with it on, only terrain and the town edge stop the
+  player. But standing still always uses the per-acre clamp
+  (`m_player_main_wait.c_inc:72-74`, *checked*), so stopping just past an
+  acre edge might push the player back; to confirm live.
+- **Indoors:** room terrain is a template; the player's own house items are
+  readable without entering; furniture collision exists only after
+  entering; villager-house furniture may be randomised on entry
+  (`m_field_make.c:549-553`, not confirmed).
+
+Live checks suggested: dump the whole-town terrain at scene start and after
+passing each building (differences should equal the footprint tables);
+compare rebuilt footprints and walls with the live ones; try the town
+edge, ocean, rails and station; stop exactly on an acre edge; enter the
+same villager house twice.
 
 ## Requirements from the user
 
