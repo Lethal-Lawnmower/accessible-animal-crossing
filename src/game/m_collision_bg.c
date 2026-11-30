@@ -9,7 +9,10 @@
 #include "sys_matrix.h"
 #ifdef TARGET_PC
 #include "access/nav_probe.h" /* accessibility */
-#define ACC_NAV_BG_STAGE(actor, stage) acc_nav_probe_bg_stage((actor), (stage))
+struct actor_s;
+static void acc_nav_bg_stage(struct actor_s* actor, int stage);
+static int acc_nav_is_virtual(const struct actor_s* actorx);
+#define ACC_NAV_BG_STAGE(actor, stage) acc_nav_bg_stage((actor), (stage))
 #else
 #define ACC_NAV_BG_STAGE(actor, stage)
 #endif
@@ -2037,7 +2040,7 @@ extern void mCoBG_BgCheckControll_RemoveDirectedUnitColumn(xyz_t* actor_revpos, 
     mCoBG_WallCheck(actorx, &l_ActorInf, attr_wall, &prev_check);
     ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_AFTER_WALL);
 #ifdef TARGET_PC
-    if (actorx->id == mAc_PROFILE_PLAYER && acc_nav_probe_active()) { /* accessibility */
+    if (actorx->id == mAc_PROFILE_PLAYER && !acc_nav_is_virtual(actorx) && acc_nav_probe_active()) { /* accessibility */
         acc_nav_probe_dump_geometry(&l_ActorInf);
     }
 #endif
@@ -2086,6 +2089,82 @@ extern void mCoBG_GroundCheckOnly(xyz_t* actor_revpos, ACTOR* actorx, f32 range,
 }
 
 static ACTOR Virtual_Actor;
+
+#ifdef TARGET_PC
+/* accessibility: navigation "judge" research tool.
+ *
+ * Re-runs the player's background collision check on a copy of the player
+ * as it was handed to the real check this frame, and reports where the copy
+ * ended up. Used to prove that the game's own collision code can predict a
+ * step exactly. The real game must not notice: every file-static the check
+ * writes (l_ActorInf, l_VecInf, l_crtutInf) and every furniture contact
+ * record is saved first and restored afterwards. Called only at the end of
+ * a frame, from the probe, on the game thread. See
+ * docs/accessibility/navigation-research.md. */
+static ACTOR s_acc_judge_entry;
+static int s_acc_judge_have_entry;
+
+static int acc_nav_is_virtual(const struct actor_s* actorx) {
+    return actorx == &Virtual_Actor;
+}
+
+static void acc_nav_bg_stage(struct actor_s* actor, int stage) {
+    ACTOR* actorx = (ACTOR*)actor;
+    if (actorx == NULL || acc_nav_is_virtual(actorx)) {
+        return; /* the dummy actor shares the player's profile number */
+    }
+    if (stage == ACC_NAV_BG_ENTRY && actorx->id == mAc_PROFILE_PLAYER && acc_nav_probe_active()) {
+        s_acc_judge_entry = *actorx;
+        s_acc_judge_have_entry = TRUE;
+    }
+    acc_nav_probe_bg_stage(actor, stage);
+}
+
+int acc_nav_judge_replay(int with_acre_clamp, float out[3]) {
+    static mCoBG_ActorInf_c save_actor_inf;
+    static mCoBG_vec_info_c save_vec_inf;
+    static mCoBG_UnitInfo_c save_unit_inf[50];
+    static mCoBG_bg_contact_c save_contact[mCoBG_MOVE_REGIST_MAX];
+    int i;
+
+    if (!s_acc_judge_have_entry) {
+        return FALSE;
+    }
+
+    save_actor_inf = l_ActorInf;
+    save_vec_inf = l_VecInf;
+    memcpy(save_unit_inf, l_crtutInf, sizeof(save_unit_inf));
+    for (i = 0; i < l_mBgMgr.count && i < mCoBG_MOVE_REGIST_MAX; i++) {
+        if (l_mBgMgr.regist_p[i] != NULL && l_mBgMgr.regist_p[i]->contact != NULL) {
+            save_contact[i] = *l_mBgMgr.regist_p[i]->contact;
+        }
+    }
+
+    Virtual_Actor = s_acc_judge_entry;
+    mCoBG_BgCheckControll(NULL, &Virtual_Actor, 18.0f, 0.0f, TRUE, FALSE, 1);
+    if (with_acre_clamp) {
+        mCoBG_UniqueWallCheck(&Virtual_Actor, 18.0f, 0.0f);
+    }
+    out[0] = Virtual_Actor.world.position.x;
+    out[1] = Virtual_Actor.world.position.y;
+    out[2] = Virtual_Actor.world.position.z;
+
+    l_ActorInf = save_actor_inf;
+    l_VecInf = save_vec_inf;
+    memcpy(l_crtutInf, save_unit_inf, sizeof(save_unit_inf));
+    for (i = 0; i < l_mBgMgr.count && i < mCoBG_MOVE_REGIST_MAX; i++) {
+        if (l_mBgMgr.regist_p[i] != NULL && l_mBgMgr.regist_p[i]->contact != NULL) {
+            *l_mBgMgr.regist_p[i]->contact = save_contact[i];
+        }
+    }
+    return TRUE;
+}
+
+/* The entry copy belongs to one frame; the probe clears it after use. */
+void acc_nav_judge_frame_done(void) {
+    s_acc_judge_have_entry = FALSE;
+}
+#endif
 
 extern void mCoBG_VirtualBGCheck(xyz_t* rev_pos_p, mCoBG_Check_c* bg_check, const xyz_t* start_pos_p,
                                  const xyz_t* end_pos_p, s16 angle_y, s16 water_flag, s16 ground_flag, f32 range,

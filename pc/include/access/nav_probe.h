@@ -90,6 +90,14 @@ void acc_nav_probe_move_bg(const AccNavMoveBg* regs, int count);
 void acc_nav_probe_fg_write(int ut_x, int ut_z, int layer, unsigned old_item, unsigned new_item, int update,
                             const char* path);
 
+/* Navigation judge (implemented in src/game/m_collision_bg.c): re-runs this
+ * frame's player collision check on a saved copy of the player and writes
+ * the resulting position to out. with_acre_clamp adds the per-acre clamp the
+ * player uses when borderless acres is off or while standing. Returns 0 when
+ * no player check ran this frame. Leaves the game's state unchanged. */
+int acc_nav_judge_replay(int with_acre_clamp, float out[3]);
+void acc_nav_judge_frame_done(void);
+
 /* Called once per simulation frame after all actors have moved. */
 void acc_nav_probe_frame(struct game_play_s* play);
 

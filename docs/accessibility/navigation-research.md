@@ -319,6 +319,20 @@ every frame, including walls, corners, trees, furniture and acre edges; and
 run the same input with the judge on and off to show it disturbs nothing.
 (2) Then predict the next frame from the next input and compare.
 
+**Built and first result (2026-11-30).** The wrapper is
+`acc_nav_judge_replay` in `src/game/m_collision_bg.c` (PC only, marked),
+driven by the probe when `ACC_NAV_JUDGE=1` is set; it copies the player as
+handed to the real check, re-runs the check (with and without the per-acre
+clamp) and restores all scratch and furniture contact records. The probe's
+stage logging now also ignores the game's own dummy actor, so the item-drop
+search no longer pollutes logs. Title-demo run, 100 seconds: the judge's
+result equalled the real check's final stage **exactly in 5,631 of 5,631
+frames**, and one of the two variants equalled the player's end-of-frame
+position in all 5,631, including all 37 wall-contact frames and all 13
+wall-push frames. Not yet shown: real play with furniture, corners and
+acre edges, and the "judge on versus off" non-interference test (the title
+demo is not deterministic, so it needs a repeatable input recording).
+
 ## What the game knows about the whole town (2026-11-30)
 
 Source study by a read-only subagent; key points re-read here (*checked*).

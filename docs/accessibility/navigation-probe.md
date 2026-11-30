@@ -56,6 +56,7 @@ output: keep them out of the repository.
 | hit_wall, hit_wall_count, hit_attr_wall, unit_attr | wall and tile result bits |
 | wall0/1_angle, wall0/1_type | the two wall-contact slots |
 | bg_calls | how many player collision checks ran this frame |
+| judge_x/y/z, judge_clamp_x/y/z | with `ACC_NAV_JUDGE=1`: the judge's replay of this frame's check, without and with the per-acre clamp (see navigation-research.md) |
 | entry, carry, wall, exit | player position at the four collision stages: handed in, after moving ground or furniture carried it, after walls and columns, after ground correction (exit has Y too). Empty when no check ran |
 
 ## Events file
@@ -318,6 +319,34 @@ the `hit_attr_wall` pushes and the dash cap were re-checked here.
   (two radius-20 cylinders). Same with Nook in the shop.
 - **Unresolved:** 187 frames in the first shop visit, walking into a corner,
   moved in a way that matches neither velocity nor a known push.
+
+### Eighth capture: bridges, slopes, beach (2026-11-30, recording subagent)
+
+New game in a throwaway profile, nothing saved, 85,536 rows (56,563 in
+town). Borderless acres on for most of it.
+
+- **The CSV `unit_attr` is not the geometry attribute**: on stone-bridge
+  tiles (geometry attributes 32 and 35) it read 7. Use the `geom` units.
+- **Stone bridge**: two tiles wide, rising 20 units over one tile, flat,
+  then down. Crossed six times walking and dashing, smoothly, never off the
+  ground.
+- **Ramps are ordinary grass tiles** whose corner heights differ (20 units
+  per 40-unit tile, grade 0.5); slope flag 0. The beach step has the same
+  grade.
+- **Uphill speed is the normal target divided by 1.25**: 3.9 walking, 6.0
+  dashing. That is the squared-length slope factor read in the source
+  (1 + 0.5 x 0.5 = 1.25). Downhill and across: unchanged. Horizontal step
+  stays 0.5 x speed x dt.
+- **Cliffs** beside ramps are ordinary walls whose tops follow the ramp,
+  paired with attribute walls; **river banks and the sea edge** are
+  attribute walls. All hold the player 18 units from the tile line. Along
+  a river or sea edge the remaining movement is about the sine of the
+  approach angle (0 straight in, 0.71 at 45 degrees, 1.0 along it).
+- Height levels seen: 280, 160, 40 (tiers), 20 (beach), 300 (bridge top).
+  No falls, no jumps, never in water.
+- Pushes in town: walls 3,740 frames (median 2.66), attribute walls only
+  3,972 (median 2.27), columns 647 (median 2.22).
+- **Flower trampling still unmeasured**: this town had no flowers.
 
 ## Limits
 

@@ -40,6 +40,7 @@ typedef struct {
 static FILE* s_file;   /* per-frame CSV */
 static FILE* s_events; /* JSON lines */
 static int s_checked_env;
+static int s_judge_on; /* ACC_NAV_JUDGE set: replay each frame through the judge */
 static unsigned s_rows;
 static unsigned s_frame; /* game_frame of the last written row */
 
@@ -80,6 +81,8 @@ static int probe_enabled(void) {
     if (!s_checked_env) {
         const char* path = getenv("ACC_NAV_PROBE");
         s_checked_env = 1;
+        const char* judge = getenv("ACC_NAV_JUDGE");
+        s_judge_on = judge != NULL && judge[0] != '\0' && judge[0] != '0';
         if (path && path[0]) {
             char events_path[1024];
             s_file = open_write(path);
@@ -92,7 +95,8 @@ static int probe_enabled(void) {
                       "vel_x,vel_y,vel_z,ground_y,on_ground,in_water,on_move_bg,"
                       "hit_wall,hit_wall_count,hit_attr_wall,unit_attr,"
                       "wall0_angle,wall0_type,wall1_angle,wall1_type,bg_calls,"
-                      "entry_x,entry_z,carry_x,carry_z,wall_x,wall_z,exit_x,exit_y,exit_z\n",
+                      "entry_x,entry_z,carry_x,carry_z,wall_x,wall_z,exit_x,exit_y,exit_z,"
+                      "judge_x,judge_y,judge_z,judge_clamp_x,judge_clamp_y,judge_clamp_z\n",
                       s_file);
             }
             atexit(probe_close);
@@ -386,6 +390,18 @@ void acc_nav_probe_frame(struct game_play_s* play) {
     put_stage(ACC_NAV_BG_AFTER_CARRY, 0);
     put_stage(ACC_NAV_BG_AFTER_WALL, 0);
     put_stage(ACC_NAV_BG_EXIT, 1);
+    {
+        /* Judge replay: without and with the per-acre clamp. Empty when off
+         * or when no player collision check ran this frame. */
+        float j[3];
+        float jc[3];
+        if (s_judge_on && acc_nav_judge_replay(0, j) && acc_nav_judge_replay(1, jc)) {
+            fprintf(s_file, ",%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", j[0], j[1], j[2], jc[0], jc[1], jc[2]);
+        } else {
+            fputs(",,,,,,", s_file);
+        }
+        acc_nav_judge_frame_done();
+    }
     fputc('\n', s_file);
 
     if (s_events) {
