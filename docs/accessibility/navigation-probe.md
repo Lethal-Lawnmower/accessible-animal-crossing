@@ -16,6 +16,8 @@ $env:ACC_NAV_PROBE = "C:\temp\nav_probe.csv"
 .\Nookery.exe
 ```
 
+A second file, `<path>.events.jsonl`, holds the events described below.
+
 Logs can contain positions from a real town. Treat them as private test
 output: keep them out of the repository.
 
@@ -27,7 +29,12 @@ output: keep them out of the repository.
   while the game's ordinary update runs (no submenu open).
 - `src/game/m_collision_bg.c`,
   `mCoBG_BgCheckControll_RemoveDirectedUnitColumn`: the player's position at
-  four stages of the background collision check. Other actors are ignored.
+  four stages of the background collision check, and right after the wall
+  check a copy of the local geometry the game built (`acc_nav_probe_dump_geometry`,
+  because those arrays are file statics). Other actors are ignored.
+- `src/game/m_field_info.c`: the three field item writers
+  (`mFI_BlockUtNumtoFGSet`, `mFI_UtNumtoFGSet_common`, `mFI_UtNum2FGSet_layer`)
+  report each write with the old and new item.
 
 ## Columns
 
@@ -39,7 +46,9 @@ output: keep them out of the repository.
 | block_x, block_z | acre worked out from the player's position (-1 if outside) |
 | wade_disabled | `mPlib_IsWadeDisabled()`: 1 when borderless acres is active |
 | stick_x, stick_y, stick_r, stick_angle | game controller state `mcon.move_*` |
+| time_sec | game clock, seconds since midnight (`time.now_sec`) |
 | action | player main action index (`now_main_index`) |
+| item_in_front | field item the game considers in front of the player |
 | x, y, z / last_x, last_y, last_z | position now and at the start of the frame |
 | heading, facing | movement angle `world.angle.y` and body facing `shape_info.rotation.y` (0-65535) |
 | speed, vel_x/y/z | `speed` and `position_speed` |
@@ -48,6 +57,29 @@ output: keep them out of the repository.
 | wall0/1_angle, wall0/1_type | the two wall-contact slots |
 | bg_calls | how many player collision checks ran this frame |
 | entry, carry, wall, exit | player position at the four collision stages: handed in, after moving ground or furniture carried it, after walls and columns, after ground correction (exit has Y too). Empty when no check ran |
+
+## Events file
+
+One JSON object per line; `t` is the type, `frame` the CSV row it belongs to.
+
+- `geom`: the player's local collision data, written only when it differs
+  from the last one. `scan` is the tile scan width (3, 5 or 7). `units`: per
+  scanned tile `[ut_x, ut_z, attribute, item, left_up, left_down,
+  right_down, right_up, base, slate]`. `walls`, in the game's build order:
+  `[start_x, start_z, end_x, end_z, start_top, start_bottom, end_top,
+  end_bottom, normal_angle, side_name, attribute_wall, moving]`.
+  `column_count` and all 16 `columns` slots, empty ones included:
+  `[x, y, z, height, radius, attribute_wall, ut_x, ut_z]`. `circles`: the
+  three temporary circle slots, same layout.
+- `move_bg`: all registered moving collision (furniture, boats), written
+  when it changes: `[x, y, z, last_x, last_z, angle, right, left, up, down,
+  base_x, base_z, height, active_dist, scale_percent, attribute]`.
+- `actors`: every 10 frames, every actor within 480 units of the player:
+  `[part, profile, npc_id, x, y, z, heading, facing, speed, drawn,
+  being_deleted]`.
+- `fg`: a field item write: world tile `ut_x, ut_z`, `layer` (-1 main),
+  `old`, `new`, `update` (whether the game's change flag was requested; -1
+  when that writer has no such argument), and `path` (writer name).
 
 ## First captures (2026-11-30)
 
@@ -74,11 +106,29 @@ demo walks the player through a demo town on its own.
   its own controller path, as the old research said. Input-to-movement
   measurement therefore needs normal play.
 
+### Third capture, with geometry and events
+
+Same setup, 90 seconds: 5,036 rows; 210 geometry snapshots, 504 actor
+lists, 130 field item writes, one (empty) moving-collision list.
+
+- Every player geometry snapshot was a 3x3 tile scan with a column count of
+  9: the count is tiles scanned, not trees, as the source said. At most 2
+  real columns were near the player. So the 16-slot limit never touches the
+  player (see navigation-research.md).
+- 0 to 7 walls per snapshot. No moving walls (outdoors, no furniture) and no
+  temporary circles (nobody dug).
+- This time 8 frames had a real wall or column push, up to 1.14 units;
+  earlier runs had none. Contacts without push were again far more common.
+- Up to 15 actors were within 480 units of the player.
+- Field writes: 108 through the common writer with the change flag off, 20
+  with it on, 2 through the direct writer that never sets it. This confirms
+  in a running game that the change flag misses most writes.
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
   no borderless acres.
 - One row per frame records only the last collision check if there were
   several (none seen yet).
-- It does not yet record the local walls and trees the game built for the
-  check (the next addition), NPC positions, or field item changes.
+- Actor collision shapes (cylinders) are not recorded yet, only positions.
+- Field items are recorded only when written, not as a full map at start.

@@ -190,6 +190,12 @@ New findings that the old research missed:
   `m_collision_bg.c:1803`) and whether it matters for the player in practice
   is not yet known. Either way, our model must follow the game as built, not
   an idealised version.
+  *Settled for the player, 2026-11-30:* the scan size comes from the check
+  range (3x3 for a range of 40 or less, `m_collision_bg.c:1808`), and the
+  player always checks with range 18 (`m_player_common.c_inc:2578-2584`),
+  so the player uses 9 slots and never reaches 16. The live capture agrees:
+  210 geometry snapshots, all 3x3, column count always 9. The limit can
+  still matter for actors with a larger range.
 - **The player skips all wall checks above 100 units of movement per frame**
   (*checked*, `m_collision_bg.c:1233`).
 - Columns are ignored when the previous position was already inside them,

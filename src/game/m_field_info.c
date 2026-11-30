@@ -9,6 +9,9 @@
 #include "m_player_lib.h"
 #include "m_bg_type.h"
 #include "m_fg_type.h"
+#ifdef TARGET_PC
+#include "access/nav_probe.h" /* accessibility */
+#endif
 
 static mCoBG_Collision_u l_edge_ut = { { 0, 31, 31, 31, 31, 31, mCoBG_ATTRIBUTE_GRASS0 } };
 
@@ -1314,6 +1317,10 @@ extern int mFI_BlockUtNumtoFGSet(mActor_name_t item, int bx, int bz, int ut_x, i
         int ut_num = mFI_GetUtNum(ut_x, ut_z);
 
         res = TRUE;
+#ifdef TARGET_PC
+        acc_nav_probe_fg_write(bx * UT_X_NUM + ut_x, bz * UT_Z_NUM + ut_z, -1, fg_p[ut_num], item, -1,
+                               "BlockUtNumtoFGSet"); /* accessibility: passive log */
+#endif
         fg_p[ut_num] = item;
     }
 
@@ -1351,6 +1358,10 @@ extern int mFI_UtNumtoFGSet_common(mActor_name_t item, int ut_x, int ut_z, int u
     }
 #endif
 
+#ifdef TARGET_PC
+    acc_nav_probe_fg_write(ut_x, ut_z, -1, g_fdinfo->block_info[block_num].fg_info.items_p[ut_num], item, update,
+                           "UtNumtoFGSet_common"); /* accessibility: passive log */
+#endif
     g_fdinfo->block_info[block_num].fg_info.items_p[ut_num] = item;
     
     if (update) {
@@ -1375,6 +1386,10 @@ static int mFI_UtNum2FGSet_layer(mActor_name_t item, int ut_x, int ut_z, int lay
         if (fg_layer_p != NULL) {
             mFI_GetUtNumInBK(&b_ut_x, &b_ut_z, ut_x, ut_z);
             num = mFI_GetUtNum(b_ut_x, b_ut_z);
+#ifdef TARGET_PC
+            acc_nav_probe_fg_write(ut_x, ut_z, layer, fg_layer_p[num], item, 1,
+                                   "UtNum2FGSet_layer"); /* accessibility: passive log */
+#endif
             fg_layer_p[num] = item;
             mFI_SetFGUpData();
             res = TRUE;

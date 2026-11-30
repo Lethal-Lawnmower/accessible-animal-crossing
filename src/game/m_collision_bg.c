@@ -1902,6 +1902,127 @@ static void mCoBG_RoomScopeCheck(ACTOR* actorx, f32 range, f32 ground_dist) {
     }
 }
 
+#ifdef TARGET_PC
+/* accessibility: copy the player's local collision data for the passive
+ * navigation probe (pc/src/access/nav_probe.c). Reads only. The arrays are
+ * file statics, so the copy has to happen in this file. */
+static void acc_nav_probe_dump_geometry(const mCoBG_ActorInf_c* actor_info) {
+    static AccNavUnit units[50];
+    static AccNavWall walls[mCoBG_UNIT_VEC_INFO_MAX];
+    static AccNavColumn columns[16];
+    static AccNavColumn circles[3];
+    static AccNavMoveBg regs[mCoBG_MOVE_REGIST_MAX];
+    int scan = actor_info->ut_count;
+    int unit_count = scan * scan;
+    int wall_count = l_VecInf.unit_count;
+    int reg_count = 0;
+    int i;
+
+    if (unit_count > 50) {
+        unit_count = 50;
+    }
+    if (unit_count < 0) {
+        unit_count = 0;
+    }
+    if (wall_count > mCoBG_UNIT_VEC_INFO_MAX) {
+        wall_count = mCoBG_UNIT_VEC_INFO_MAX;
+    }
+    memset(units, 0, sizeof(units));
+    memset(walls, 0, sizeof(walls));
+    memset(columns, 0, sizeof(columns));
+    memset(circles, 0, sizeof(circles));
+    memset(regs, 0, sizeof(regs));
+
+    for (i = 0; i < unit_count; i++) {
+        const mCoBG_UnitInfo_c* u = &l_crtutInf[i];
+        units[i].ut_x = u->ut_x;
+        units[i].ut_z = u->ut_z;
+        units[i].attribute = u->attribute;
+        units[i].item = u->item;
+        units[i].left_up = u->leftUp_offset;
+        units[i].left_down = u->leftDown_offset;
+        units[i].right_down = u->rightDown_offset;
+        units[i].right_up = u->rightUp_offset;
+        units[i].base = u->base_height;
+        units[i].slate = u->slate_flag;
+    }
+    for (i = 0; i < wall_count; i++) {
+        const mCoBG_unit_vec_info_c* w = &l_VecInf.unit[i];
+        walls[i].start_x = w->start[0];
+        walls[i].start_z = w->start[1];
+        walls[i].end_x = w->end[0];
+        walls[i].end_z = w->end[1];
+        walls[i].start_top = w->wall_bounds.start_top;
+        walls[i].start_bottom = w->wall_bounds.start_btm;
+        walls[i].end_top = w->wall_bounds.end_top;
+        walls[i].end_bottom = w->wall_bounds.end_btm;
+        walls[i].normal_angle = (u16)w->normal_angle;
+        walls[i].name = w->wall_name;
+        walls[i].attribute_wall = w->atr_wall;
+        walls[i].moving = w->regist_p != NULL;
+    }
+    for (i = 0; i < 16; i++) {
+        const mCoBG_column_c* c = &l_VecInf.column[i];
+        columns[i].x = c->pos.x;
+        columns[i].y = c->pos.y;
+        columns[i].z = c->pos.z;
+        columns[i].height = c->height;
+        columns[i].radius = c->radius;
+        columns[i].attribute_wall = c->atr_wall;
+        columns[i].ut_x = c->ux;
+        columns[i].ut_z = c->uz;
+    }
+    for (i = 0; i < 3; i++) {
+        const mCoBG_column_c* c = &mCoBG_decal_circle[i];
+        circles[i].x = c->pos.x;
+        circles[i].y = c->pos.y;
+        circles[i].z = c->pos.z;
+        circles[i].height = c->height;
+        circles[i].radius = c->radius;
+        circles[i].attribute_wall = c->atr_wall;
+        circles[i].ut_x = c->ux;
+        circles[i].ut_z = c->uz;
+    }
+    acc_nav_probe_geometry(scan, units, unit_count, walls, wall_count, columns, 16, l_VecInf.col_count, circles, 3);
+
+    for (i = 0; i < l_mBgMgr.count && i < mCoBG_MOVE_REGIST_MAX; i++) {
+        const mCoBG_bg_regist_c* r = l_mBgMgr.regist_p[i];
+        AccNavMoveBg* o = &regs[reg_count];
+        if (r == NULL) {
+            continue;
+        }
+        if (r->wpos) {
+            o->x = r->wpos->x;
+            o->y = r->wpos->y;
+            o->z = r->wpos->z;
+        }
+        if (r->last_wpos) {
+            o->last_x = r->last_wpos->x;
+            o->last_z = r->last_wpos->z;
+        }
+        if (r->angle_y) {
+            o->angle = (u16)*r->angle_y;
+        }
+        if (r->bg_size) {
+            o->right = r->bg_size->right_size;
+            o->left = r->bg_size->left_size;
+            o->up = r->bg_size->up_size;
+            o->down = r->bg_size->down_size;
+        }
+        if (r->base_ofs) {
+            o->base_x = r->base_ofs->x;
+            o->base_z = r->base_ofs->z;
+        }
+        o->height = r->height;
+        o->active_dist = r->active_dist;
+        o->scale_percent = r->scale_percent ? *r->scale_percent : 1.0f;
+        o->attribute = r->attribute;
+        reg_count++;
+    }
+    acc_nav_probe_move_bg(regs, reg_count);
+}
+#endif
+
 extern void mCoBG_BgCheckControll_RemoveDirectedUnitColumn(xyz_t* actor_revpos, ACTOR* actorx, f32 range, f32 ground_dist, s16 attr_wall, s16 rev_type, s16 check_type, int ux, int uz) {
     s_xyz angle = { 0.0f, 0.0f, 0.0f };
     mCoBG_Check_c prev_check = actorx->bg_collision_check;
@@ -1915,6 +2036,11 @@ extern void mCoBG_BgCheckControll_RemoveDirectedUnitColumn(xyz_t* actor_revpos, 
     mCoBG_MakeActorInf(&l_ActorInf, actorx, range, ground_dist, check_type, ux, uz);
     mCoBG_WallCheck(actorx, &l_ActorInf, attr_wall, &prev_check);
     ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_AFTER_WALL);
+#ifdef TARGET_PC
+    if (actorx->id == mAc_PROFILE_PLAYER && acc_nav_probe_active()) { /* accessibility */
+        acc_nav_probe_dump_geometry(&l_ActorInf);
+    }
+#endif
     actorx->bg_collision_check.result.unk_flag1 = l_ActorInf._64;
     mCoBG_GroundCheck(&l_ActorInf.rev_pos, &l_ActorInf, actorx, ground_dist, &actorx->bg_collision_check.result, &angle, attr_wall);
     mCoBG_MoveBgGroundCheck(&l_ActorInf.rev_pos, &l_ActorInf, actorx, &actorx->bg_collision_check.result, &angle);
