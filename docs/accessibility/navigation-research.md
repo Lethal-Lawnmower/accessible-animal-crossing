@@ -402,6 +402,49 @@ compare rebuilt footprints and walls with the live ones; try the town
 edge, ocean, rails and station; stop exactly on an acre edge; enter the
 same villager house twice.
 
+## Predicting the step before collision (2026-11-30)
+
+Offline model by a subagent (Python, scratch only), validated against
+52,021 walk, run and dash frames from four real-play captures; the two
+key source lines were re-read here (*checked*).
+
+The rules, all from source:
+
+1. World stick angle = 270 degrees + stick angle + camera angle
+   (`Player_actor_Get_ControllerAngle`, `src/game/m_player_common.c_inc:2261`,
+   *checked*). The camera angle was a constant 180 degrees in every scene
+   captured, but scripted cameras could change it.
+2. Turning: an eased step toward that angle whose strength depends on
+   stick strength (`src/game/m_player_main_walk.c_inc:143-153`, *checked*),
+   limited per frame and scaled by frame time (`add_calc_short_angle2`,
+   `src/game/m_lib.c:579-617`).
+3. Slope factor from the ground triangle under the player (uphill only),
+   target speed 4.875 or 7.5 x stick / slope factor x cosine of the turn
+   still to make, then accelerate 0.609 or brake 0.32625 per frame-time
+   unit, with a look-ahead slope check half a step ahead.
+4. Velocity from speed and heading (game's sine table), then position +=
+   0.5 x frame time x velocity + the push from other characters.
+
+Measured match, previous frame's state plus this frame's input:
+
+| Quantity | Exact |
+|---|---|
+| Heading | 99.49% (nearly all misses are the 4-decimal frame time in the log) |
+| Speed | 99.99% |
+| Velocity | 99.97-99.98% |
+| Position handed to collision | 97.4% exact, 97.8% within log precision |
+
+Uphill frames: speed and position 100%. Almost every remaining position
+error is a push from another character's cylinder (villagers, Tom Nook);
+this also explains the "unexplained shop corner" in the seventh capture
+(inferred from logged geometry). Combined with the judge, this gives a
+complete one-step predictor apart from character pushes.
+
+Missing from the log for a live predictor (to add to the probe): the tile
+centre height (not equal to the average of the corners), whether the dash
+button is held, the character push `status_data.collision_vec`, the
+camera angle, and the frame time with more decimals.
+
 ## Where navigation research stands (2026-11-30)
 
 Established, with the level of evidence:
@@ -430,8 +473,7 @@ Open, needing more work:
 - Judge on/off non-interference test (needs repeatable input).
 - Standing clamp at acre edges; the unexplained shop-corner movement.
 - Villager house furniture randomisation; rails and town edge.
-- Then: a one-step predictor (input to next position), and the route
-  planner's design, which is the user's decision (automatic walking,
+- Then: the route planner's design, which is the user's decision (automatic walking,
   guidance while walking, or both; sounds and speech).
 
 ## Requirements from the user
