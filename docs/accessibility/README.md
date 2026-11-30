@@ -6,6 +6,8 @@ Topic documents:
 - [speech.md](speech.md): Prism speech output, dialogue and choice speech
 - [navigation-research.md](navigation-research.md): the previous project's
   movement, collision and navigation research, summarised for the rewrite
+- [navigation-probe.md](navigation-probe.md): the passive movement logger
+  used for navigation research, and its first captures
 
 ## Goal
 
@@ -139,4 +141,7 @@ booting the game.
 4. Design the new navigation from the game's own data structures. The old
    research is indexed and summarised in
    [navigation-research.md](navigation-research.md) (2026-11-07); recheck
-   it against this source first.
+   it against this source first. Re-check done 2026-11-30; a passive
+   movement logger now exists ([navigation-probe.md](navigation-probe.md)).
+   Next: record the local walls and trees, then capture normal play from a
+   new game in a throwaway profile.

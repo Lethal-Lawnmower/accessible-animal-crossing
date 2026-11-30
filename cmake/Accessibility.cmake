@@ -92,6 +92,7 @@ set(ACCESS_SOURCES
     ${ACCESS_ROOT}/hotkeys.cpp
     ${ACCESS_ROOT}/item_menu.c
     ${ACCESS_ROOT}/mail_screens.c
+    ${ACCESS_ROOT}/nav_probe.c
     ${ACCESS_ROOT}/screens.c
     ${ACCESS_ROOT}/speech.cpp
     ${ACCESS_ROOT}/text_editor.c

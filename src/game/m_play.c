@@ -40,6 +40,9 @@
 #include "m_skin_matrix.h"
 #include "padmgr.h"
 #ifdef TARGET_PC
+#include "access/nav_probe.h" /* accessibility */
+#endif
+#ifdef TARGET_PC
 #include "pc_diag.h"
 #include "pc_platform.h"
 #endif
@@ -533,6 +536,9 @@ static void Game_play_move_fbdemo_not_move(GAME* game) {
         game->doing_point = 0;
         game->doing_point_specific = 0x90;
         Actor_info_call_actor(play, &play->actor_info);
+#ifdef TARGET_PC
+        acc_nav_probe_frame(play); /* accessibility: passive movement log */
+#endif
         game->doing_point = 0;
         game->doing_point_specific = 0x91;
         game->doing_point = 1;

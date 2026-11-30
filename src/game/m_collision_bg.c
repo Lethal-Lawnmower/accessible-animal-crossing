@@ -7,6 +7,12 @@
 #include "m_common_data.h"
 #include "m_random_field.h"
 #include "sys_matrix.h"
+#ifdef TARGET_PC
+#include "access/nav_probe.h" /* accessibility */
+#define ACC_NAV_BG_STAGE(actor, stage) acc_nav_probe_bg_stage((actor), (stage))
+#else
+#define ACC_NAV_BG_STAGE(actor, stage)
+#endif
 
 typedef struct {
     xyz_t pos;
@@ -1900,18 +1906,22 @@ extern void mCoBG_BgCheckControll_RemoveDirectedUnitColumn(xyz_t* actor_revpos, 
     s_xyz angle = { 0.0f, 0.0f, 0.0f };
     mCoBG_Check_c prev_check = actorx->bg_collision_check;
 
+    ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_ENTRY); /* accessibility: passive log */
     mCoBG_MoveActorWithMoveBg(actorx);
+    ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_AFTER_CARRY);
     mCoBG_InitRevpos(&l_ActorInf.rev_pos);
     mCoBG_GetCurrentCenterPosition(&l_ActorInf.center_pos, actorx);
     mCoBG_GetOldCenterPosition(&l_ActorInf.old_center_pos, actorx);
     mCoBG_MakeActorInf(&l_ActorInf, actorx, range, ground_dist, check_type, ux, uz);
     mCoBG_WallCheck(actorx, &l_ActorInf, attr_wall, &prev_check);
+    ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_AFTER_WALL);
     actorx->bg_collision_check.result.unk_flag1 = l_ActorInf._64;
     mCoBG_GroundCheck(&l_ActorInf.rev_pos, &l_ActorInf, actorx, ground_dist, &actorx->bg_collision_check.result, &angle, attr_wall);
     mCoBG_MoveBgGroundCheck(&l_ActorInf.rev_pos, &l_ActorInf, actorx, &actorx->bg_collision_check.result, &angle);
     mCoBG_CarryOutReverse(actorx, l_ActorInf.rev_pos, rev_type);
     mCoBG_GiveRevposToActor(actor_revpos, l_ActorInf.rev_pos);
     mCoBG_RoomScopeCheck(actorx, range, ground_dist);
+    ACC_NAV_BG_STAGE(actorx, ACC_NAV_BG_EXIT);
     l_ActorInf._68 = -1;
     l_ActorInf._6C = -1;
 }

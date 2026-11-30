@@ -305,6 +305,7 @@ The old project left these open, and they are still open:
 
 1. Done 2026-11-30 (source reading): see the re-check section. Still open:
    the Cranny's opening hours, and nothing has been tried in a running game.
-2. Add passive logging hooks (no input injection) to record the player's
-   per-frame movement stages and the local collision geometry.
+2. Passive logging: per-frame player movement and collision stages done
+   2026-11-30 ([navigation-probe.md](navigation-probe.md)); local collision
+   geometry not yet.
 3. Decide the architecture with the user before writing the planner.
