@@ -348,6 +348,38 @@ town). Borderless acres on for most of it.
   3,972 (median 2.27), columns 647 (median 2.22).
 - **Flower trampling still unmeasured**: this town had no flowers.
 
+### Ninth capture: furniture, acre edges, judge in real play (2026-11-30, recording subagent)
+
+New game in a throwaway profile with `ACC_NAV_JUDGE=1`, nothing saved,
+81,737 rows. The public buildings were **not** entered: the job and
+uniform were never obtained (Nook's shop was across a river), and one try
+at the post office door did nothing. So post office, museum, police station
+and Able Sisters are still unrecorded.
+
+- **Judge in real play (re-run here):** the replay equalled the real
+  check's final stage in 79,865 of 79,865 frames, and one of the two
+  variants equalled the end-of-frame position in all 79,865, including
+  36,914 wall-contact frames, 6,308 wall-push frames, furniture pushing and
+  pulling, room corners, trees, river banks and acre crossings. The clamp
+  variant is the one that matched when the player was standing or in a
+  scripted walk.
+- **Owned house:** walking up and stopping facing the door goes straight to
+  the door walk (no knock once the house is the player's). Entry position
+  about 46 units from the house actor, facing 135 degrees (diagonal house).
+- **Furniture:** hold A facing a piece, then move toward it to push or away
+  to pull (actions 20 and 21, about 50 frames per step); hold A and move
+  sideways to rotate (action 22). Each step moves the piece exactly 40
+  units and the player moves with it; while holding, the player is snapped
+  38 units (20 + 18) from the piece's centre. Walking into furniture
+  without A does not move it.
+- **Standing on an acre edge (borderless on):** stopping 4.7 to 10.9 units
+  past a just-crossed edge did not push the player back. But once, standing
+  at the post office mat, the standing clamp moved the player from z
+  1263.13 to 1262.00, 18 units inside the acre's far edge. Which edges the
+  standing clamp acts on is not settled yet.
+- Pushes: town walls median 1.53 (4,812 frames), house walls 2.23, columns
+  2.27.
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,

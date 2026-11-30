@@ -319,6 +319,11 @@ every frame, including walls, corners, trees, furniture and acre edges; and
 run the same input with the judge on and off to show it disturbs nothing.
 (2) Then predict the next frame from the next input and compare.
 
+**Real play (2026-11-30, ninth capture):** exact in all 79,865 judged
+frames of a new-game session with walls, corners, trees, river banks,
+furniture pushing and pulling, and acre crossings. Still not shown: the
+judge on/off non-interference test.
+
 **Built and first result (2026-11-30).** The wrapper is
 `acc_nav_judge_replay` in `src/game/m_collision_bg.c` (PC only, marked),
 driven by the probe when `ACC_NAV_JUDGE=1` is set; it copies the player as
@@ -385,6 +390,37 @@ passing each building (differences should equal the footprint tables);
 compare rebuilt footprints and walls with the live ones; try the town
 edge, ocean, rails and station; stop exactly on an acre edge; enter the
 same villager house twice.
+
+## Where navigation research stands (2026-11-30)
+
+Established, with the level of evidence:
+
+- **Movement rules** (source and measured): turning, acceleration 0.609,
+  braking 0.32625, walk 4.875, dash 7.5, uphill divided by 1.25, all scaled
+  by real frame time; half-speed position update.
+- **Collision** (source and measured): the game moves the player into
+  walls and pushes them back out in the same frame; you end up 18 units
+  from walls, river banks, cliffs and the sea edge, 37 from tree centres,
+  18 from furniture edges; sliding keeps the along-wall part. Rivers and
+  cliffs signal contact through `hit_attr_wall`, not `hit_wall`.
+- **The game's own collision can be the judge** (measured): exact in every
+  one of about 85,000 frames tested, including real play.
+- **Whole-town data is in memory** (source): terrain and items for every
+  acre; walls can be rebuilt from tile data; far buildings need their
+  footprint applied by the planner.
+- **Interaction rules per building** (source, and measured for houses,
+  villager houses and Nook's Cranny).
+
+Open, needing more work:
+
+- Public buildings other than the shop (need the job and uniform first).
+- Flower trampling (needs a town with flowers), digging and holes.
+- Judge on/off non-interference test (needs repeatable input).
+- Standing clamp at acre edges; the unexplained shop-corner movement.
+- Villager house furniture randomisation; rails and town edge.
+- Then: a one-step predictor (input to next position), and the route
+  planner's design, which is the user's decision (automatic walking,
+  guidance while walking, or both; sounds and speech).
 
 ## Requirements from the user
 
