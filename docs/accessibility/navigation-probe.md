@@ -225,7 +225,9 @@ compared. Source (read by a subagent, checked here) and data now agree:
   80-95 degrees off (walking along the wall) and the rest in between, with
   a partial push. Corners split the push between the two wall slots.
 - `hit_wall` is a bit field (contact plus direction bits), so test it for
-  non-zero, not for 1. Wall contact occurred only in actions 7, 8 and 9
+  non-zero, not for 1. It is also **not the only contact signal**: river
+  banks and cliff edges report contact in `hit_attr_wall` with `hit_wall`
+  at 0 (seventh capture). Wall contact occurred only in actions 7, 8 and 9
   (not yet named).
 
 ### Sixth capture: indoors (2026-11-30, recording subagent)
@@ -271,6 +273,52 @@ subagent mistook a villager's house for it and ran out of time.
 - **Blocked by a sign:** next to the villager's door the player was held by
   a wall with normal 16384 (the sign) in 223 of 240 input frames.
 
+### Seventh capture: shop, dashing, acres, villagers (2026-11-30, recording subagent)
+
+New game in a throwaway profile, nothing saved, 82,810 rows, about 27
+minutes. Numbers below were measured by the subagent; the acre crossings,
+the `hit_attr_wall` pushes and the dash cap were re-checked here.
+
+- **Keyboard:** K, I, J and L are the D-pad, so they cannot be typed into
+  names (the names came out "ja" and "la"). Left Shift is the B button
+  (`pc/src/acgc_input_profiles.cpp`).
+- **Shop (Nook's Cranny) entry, walk-in:** entered twice by walking into
+  the door, once straight (heading 172-177 degrees, speed 4.85) and once
+  diagonally (heading 138, speed 4.52). Both fired on the first frame of
+  contact with the door wall, 76-77 units from the shop actor. The game
+  then takes control for 97 frames (action 16): speed 0, heading forced to
+  135 degrees, scripted walk into the building.
+- **Shop interior:** room x 40-280, z 40-280; the counter is static
+  collision (x 120-200, z 160-200, 60 high), not furniture. Three furniture
+  pieces: one 80x80 and two 40x40, 100 high. Furniture pushes leave the
+  player exactly 18 units from the furniture edge. Leaving: walking onto
+  the mat starts the exit action at about z 301.
+- **Dash** (action 10, B held): accelerates at 0.6090 per frame-time unit
+  from 4.875 to a cap of 7.5 (4-5 frames), brakes at -0.3262, moves
+  0.5 x speed x dt per frame. Hitting a tree or wall drops the action to
+  walk but `speed` stays 7.5.
+- **Flowers:** no item write near the player while dashing; whether flowers
+  were on the path was not checked, so flower removal is still unmeasured.
+- **Trees:** 15 trees, all radius 19; pushes leave the player exactly 37
+  units (19 + 18) from the trunk centre. Largest single push 4.07.
+- **Acre crossings:** 15 crossings in normal play, all continuous (no
+  scripted crossing, no action change), with borderless acres on
+  (`wade_disabled` 1). Borderless switched on during Nook's house-sale
+  dialogue, at the end of the first intro. Boundaries at multiples of 640.
+  Three earlier block changes were scripted prologue moves (actions 79-80).
+- **River banks and cliffs:** 1,701 push frames had `hit_wall` 0 and
+  `hit_attr_wall` set (re-checked: all 1,701). These are attribute walls:
+  river banks (zero height) and cliff edges (40 high), the player held
+  exactly 18 units away.
+- **Villagers:** the `collided_profile` field stayed -1, so it does not
+  record these hits. Villager pushes show up as movement before the
+  collision check that is not explained by velocity: up to 2.5 units per
+  frame when walking into a villager, and 4.6 units over 28 frames when a
+  villager walked into the standing player. Contact distance 35-42 units
+  (two radius-20 cylinders). Same with Nook in the shop.
+- **Unresolved:** 187 frames in the first shop visit, walking into a corner,
+  moved in a way that matches neither velocity nor a known push.
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
@@ -281,6 +329,10 @@ subagent mistook a villager's house for it and ran out of time.
 - The probe has no separate stage between the ground checks and the final
   correction, so a wall push and a ground change in the same frame are
   combined in exit minus wall (Y aside).
-- Not captured yet: indoors, furniture, dashing, digging, borderless acre
-  crossing in normal play, villagers walking into the player.
+- Not captured yet: digging and holes, flower removal by dashing, bridges,
+  slopes and ramps, the beach and water, furniture moved by the player,
+  and the other buildings (post office, museum, police station, Able
+  Sisters, upgraded shops).
+- The `collided_profile` field does not report actor hits; actor pushes
+  have to be inferred from movement.
 - Profile numbers are logged raw; naming them is analysis work.
