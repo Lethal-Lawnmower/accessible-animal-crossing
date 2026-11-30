@@ -1,4 +1,5 @@
 #include "graph.h"
+#include <stdlib.h> /* accessibility: getenv */
 
 #include "audio.h"
 #include "dvderr.h"
@@ -433,6 +434,21 @@ extern void graph_proc(void* arg) {
             if (g_pc_speedhack_enabled) {
                 dt_num_60fps_frames *= PC_SPEEDHACK_MULTIPLIER;
                 delta_time *= PC_SPEEDHACK_MULTIPLIER;
+            }
+            {
+                /* accessibility research: ACC_FIXED_DT=1 makes every frame
+                 * exactly one 60 fps frame, so two runs of the same input
+                 * (for example the title demo) can be compared frame by
+                 * frame. Off by default; see docs/accessibility/navigation-probe.md. */
+                static int s_acc_fixed_dt = -1;
+                if (s_acc_fixed_dt < 0) {
+                    const char* v = getenv("ACC_FIXED_DT");
+                    s_acc_fixed_dt = (v != NULL && v[0] != '\0' && v[0] != '0') ? 1 : 0;
+                }
+                if (s_acc_fixed_dt) {
+                    dt_num_60fps_frames = 1.0;
+                    delta_time = 1.0 / 60.0;
+                }
             }
 #endif
 

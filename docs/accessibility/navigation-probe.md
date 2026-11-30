@@ -18,6 +18,10 @@ $env:ACC_NAV_PROBE = "C:\temp\nav_probe.csv"
 
 A second file, `<path>.events.jsonl`, holds the events described below.
 
+`ACC_FIXED_DT=1` (research only) fixes the frame time at one 60 fps frame,
+so repeated title-demo runs are identical and can be compared frame by
+frame.
+
 Logs can contain positions from a real town. Treat them as private test
 output: keep them out of the repository.
 

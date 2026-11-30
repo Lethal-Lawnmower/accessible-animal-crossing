@@ -321,8 +321,19 @@ run the same input with the judge on and off to show it disturbs nothing.
 
 **Real play (2026-11-30, ninth capture):** exact in all 79,865 judged
 frames of a new-game session with walls, corners, trees, river banks,
-furniture pushing and pulling, and acre crossings. Still not shown: the
-judge on/off non-interference test.
+furniture pushing and pulling, and acre crossings.
+
+**Non-interference proven (2026-11-30).** A research switch,
+`ACC_FIXED_DT=1` (`src/graph.c`, PC only, off by default), makes every
+frame exactly one 60 fps frame, which makes the title demo repeat exactly.
+Three 95-second title-demo runs: two with the judge off were identical in
+all 5,324 matched frames (position, speed, heading, facing, wall results,
+action, scene), and a third with the judge on was identical to them in all
+5,324 as well, while the judge again matched the real check in all 5,334
+of its frames. The judge therefore does not change the game. Limit: the
+title demo has no furniture and few walls; the save-and-restore covers
+furniture contacts by design, but that path was not part of this repeat
+test.
 
 **Built and first result (2026-11-30).** The wrapper is
 `acc_nav_judge_replay` in `src/game/m_collision_bg.c` (PC only, marked),
