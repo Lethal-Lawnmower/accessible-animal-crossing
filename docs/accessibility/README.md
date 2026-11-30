@@ -131,6 +131,11 @@ booting the game.
 - 2026-11-30, user: start a new game in a throwaway profile and record real
   play with keyboard input; a real save may be used if needed (not needed
   for the first capture; any save stays local and is never committed).
+- 2026-11-30, user: investigate where walls stop the player and record the
+  uncovered situations, using two subagents for each. The wall agents only
+  read source and captured data; the recording agents drive throwaway game
+  profiles one at a time (one game window can take input) and do not edit
+  or commit. Results are reviewed before they are recorded.
 
 ## Next steps
 

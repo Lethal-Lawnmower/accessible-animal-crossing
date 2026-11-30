@@ -176,10 +176,11 @@ Measured, and matching the source reading:
   during the first intro.
 - The player's collision scan was 3x3 tiles in all 123 snapshots.
 
-New observations, not yet explained:
+New observations (the first one is corrected below):
 
-- Walking into fences produced wall contact in 2,081 rows, yet the wall
-  stage never moved the player (0 pushes). In 995 rows with input and wall
+- *Superseded, see "Where walls stop the player".* Walking into fences
+  produced wall contact in 2,081 rows, yet the wall stage never moved the
+  player (0 pushes). In 995 rows with input and wall
   contact the player did not move at all, while `speed` stayed at 4.875.
   In 236 rows the player slid along the wall. So the game stops the player
   at walls without a push at the stage the probe measures. Hypothesis, to
@@ -192,6 +193,33 @@ New observations, not yet explained:
   boundary). Input during scripted moments is ignored, which a navigator
   must treat as "not in control", not "blocked".
 
+### Where walls stop the player (2026-11-30)
+
+The earlier "no push" reading was a mistake in how the probe's stages were
+compared. Source (read by a subagent, checked here) and data now agree:
+
+- The player's walk code never looks at walls when setting velocity. Every
+  frame it rebuilds full velocity from speed and heading
+  (`Actor_position_speed_set`, `src/game/m_actor.c:117-118`) and moves the
+  player into the wall (`Player_actor_main_Walk`,
+  `src/game/m_player_main_walk.c_inc:277-291`, then the collision check at
+  line 288). Wall contact only slows the walking animation (lines 85-101).
+  That is why `speed` stays 4.875 while blocked.
+- In `mCoBG_WallCheck`, trees and temporary circles push the position
+  directly (`src/game/m_collision_bg.c`, around lines 1259-1274), which is
+  what the probe's "wall" stage sees. Ordinary walls (fences, cliffs,
+  buildings) are resolved by `mCoBG_GetWallReverse` into a correction that
+  is only applied later by `mCoBG_CarryOutReverse`, after the "wall" stage
+  and before "exit". So the wall push shows as **exit minus wall**.
+- Fifth-capture data, measured that way: 1,257 frames had an exit-minus-wall
+  push, every one of them with wall contact; median push 2.37 units. The
+  player moved before the collision check in 3,824 frames (entry differs
+  from the start-of-frame position), as the order above says.
+- So: the game moves the player into the wall, then pushes them back out
+  along the wall. Walking straight in cancels the move; walking at an angle
+  leaves the sliding part (inferred from the push code, not yet measured
+  per angle).
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
@@ -199,8 +227,9 @@ New observations, not yet explained:
 - One row per frame records only the last collision check if there were
   several (none seen yet).
 - Sphere and triangle colliders are logged by type only (none seen yet).
-- Where exactly wall contact stops the player is not yet located (see the
-  fifth capture).
+- The probe has no separate stage between the ground checks and the final
+  correction, so a wall push and a ground change in the same frame are
+  combined in exit minus wall (Y aside).
 - Not captured yet: indoors, furniture, dashing, digging, borderless acre
   crossing in normal play, villagers walking into the player.
 - Profile numbers are logged raw; naming them is analysis work.
