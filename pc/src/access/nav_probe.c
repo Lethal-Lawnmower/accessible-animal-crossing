@@ -15,7 +15,9 @@
 
 #include "m_actor.h"
 #include "m_common_data.h"
+#include "m_collision_obj.h"
 #include "m_field_info.h"
+#include "m_field_make.h"
 #include "m_play.h"
 #include "m_player.h"
 #include "m_player_lib.h"
@@ -48,6 +50,8 @@ static int s_bg_calls;
 static unsigned long long s_geom_hash;
 static unsigned long long s_move_bg_hash;
 static int s_geom_events;
+static int s_fg_map_written;
+static int s_fg_map_scene;
 
 static FILE* open_write(const char* path) {
     FILE* f = NULL;
@@ -241,10 +245,79 @@ static void write_actors(GAME_PLAY* play, const ACTOR* player) {
             if (dx * dx + dz * dz > NAV_PROBE_ACTOR_RADIUS * NAV_PROBE_ACTOR_RADIUS) {
                 continue;
             }
-            fprintf(s_events, "%s[%d,%d,%u,%.2f,%.2f,%.2f,%d,%d,%.3f,%d,%d]", first ? "" : ",", part, (int)a->id,
-                    (unsigned)a->npc_id, a->world.position.x, a->world.position.y, a->world.position.z,
+            fprintf(s_events, "%s[%d,%d,%u,%.2f,%.2f,%.2f,%d,%d,%.3f,%d,%d,%d,%d,%d,%d]", first ? "" : ",", part,
+                    (int)a->id, (unsigned)a->npc_id, a->world.position.x, a->world.position.y, a->world.position.z,
                     (int)(u16)a->world.angle.y, (int)(u16)a->shape_info.rotation.y, a->speed, (int)a->drawn,
-                    a->mv_proc == NULL ? 1 : 0);
+                    a->mv_proc == NULL ? 1 : 0, (int)a->status_data.radius, (int)a->status_data.height,
+                    (int)a->status_data.offset, (int)a->status_data.weight);
+            first = 0;
+        }
+    }
+    fputs("]}\n", s_events);
+}
+
+/* Lists the object colliders registered this frame (cleared before actor
+ * updates in m_play.c, so at this hook they are exactly this frame's).
+ * Pipes (upright cylinders) carry their size; other shapes only their type. */
+static void write_colliders(GAME_PLAY* play) {
+    const CollisionCheck_c* cc = &play->collision_check;
+    int n = cc->collider_num;
+    int i;
+
+    if (n > Cl_COLLIDER_NUM) {
+        n = Cl_COLLIDER_NUM;
+    }
+    fprintf(s_events, "{\"t\":\"colliders\",\"frame\":%u,\"list\":[", s_frame);
+    for (i = 0; i < n; i++) {
+        const ClObj_c* o = cc->collider_table[i];
+        int owner = -1;
+        int hit = -1;
+        if (o == NULL) {
+            continue;
+        }
+        if (o->owner_actor) {
+            owner = o->owner_actor->id;
+        }
+        if (o->collided_actor) {
+            hit = o->collided_actor->id;
+        }
+        fprintf(s_events, "%s[%d,%d,%d,%d,%d", i ? "," : "", owner, (int)o->collision_type,
+                (int)o->collision_flags0, (int)o->collision_flags1, hit);
+        if (o->collision_type == ClObj_TYPE_PIPE) {
+            const ClObjPipe_c* p = (const ClObjPipe_c*)o;
+            const Math3D_pipe_c* pipe = &p->attribute.pipe;
+            fprintf(s_events, ",%d,%d,%d,%d,%d,%d", (int)pipe->radius, (int)pipe->height, (int)pipe->offset,
+                    (int)pipe->center.x, (int)pipe->center.y, (int)pipe->center.z);
+        }
+        fputc(']', s_events);
+    }
+    fputs("]}\n", s_events);
+}
+
+/* Writes every field item of every loaded block. Done once per scene: the
+ * fg events then record every later change, so the state at any frame is
+ * this map plus the writes after it. */
+static void write_fg_map(int scene) {
+    int bx_max = mFI_GetBlockXMax();
+    int bz_max = mFI_GetBlockZMax();
+    int bx;
+    int bz;
+    int first = 1;
+
+    fprintf(s_events, "{\"t\":\"fg_map\",\"frame\":%u,\"scene\":%d,\"block_x_max\":%d,\"block_z_max\":%d,"
+            "\"blocks\":[", s_frame, scene, bx_max, bz_max);
+    for (bz = 0; bz < bz_max; bz++) {
+        for (bx = 0; bx < bx_max; bx++) {
+            const mActor_name_t* items = mFI_BkNumtoUtFGTop(bx, bz);
+            int i;
+            if (items == NULL) {
+                continue;
+            }
+            fprintf(s_events, "%s[%d,%d,[", first ? "" : ",", bx, bz);
+            for (i = 0; i < UT_TOTAL_NUM; i++) {
+                fprintf(s_events, "%s%u", i ? "," : "", (unsigned)items[i]);
+            }
+            fputs("]]", s_events);
             first = 0;
         }
     }
@@ -315,8 +388,17 @@ void acc_nav_probe_frame(struct game_play_s* play) {
     put_stage(ACC_NAV_BG_EXIT, 1);
     fputc('\n', s_file);
 
-    if (s_events && s_rows % NAV_PROBE_ACTOR_INTERVAL == 0) {
-        write_actors(play, a);
+    if (s_events) {
+        int scene = (int)Save_Get(scene_no);
+        if (!s_fg_map_written || scene != s_fg_map_scene) {
+            write_fg_map(scene);
+            s_fg_map_written = 1;
+            s_fg_map_scene = scene;
+        }
+        if (s_rows % NAV_PROBE_ACTOR_INTERVAL == 0) {
+            write_actors(play, a);
+            write_colliders(play);
+        }
     }
     if (++s_rows % 60 == 0) {
         fflush(s_file);

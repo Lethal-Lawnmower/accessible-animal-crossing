@@ -76,7 +76,16 @@ One JSON object per line; `t` is the type, `frame` the CSV row it belongs to.
   base_x, base_z, height, active_dist, scale_percent, attribute]`.
 - `actors`: every 10 frames, every actor within 480 units of the player:
   `[part, profile, npc_id, x, y, z, heading, facing, speed, drawn,
-  being_deleted]`.
+  being_deleted, status_radius, status_height, status_offset, weight]`.
+- `colliders`: every 10 frames, the object colliders registered that frame
+  (actor-to-actor collision): `[owner_profile, type, flags0, flags1,
+  collided_profile]`, and for upright cylinders (type 1) also `radius,
+  height, offset, center_x, center_y, center_z`.
+- `fg_map`: once per scene, every field item of every block that has items:
+  `blocks: [[block_x, block_z, [256 items]], ...]`. The state at any later
+  frame is this map plus the `fg` writes after it. This answers the concern
+  that items change constantly (falling fruit, shaken trees, drops): the map
+  is only the starting point; every change is logged as it happens.
 - `fg`: a field item write: world tile `ut_x, ut_z`, `layer` (-1 main),
   `old`, `new`, `update` (whether the game's change flag was requested; -1
   when that writer has no such argument), and `path` (writer name).
@@ -124,11 +133,24 @@ lists, 130 field item writes, one (empty) moving-collision list.
   with it on, 2 through the direct writer that never sets it. This confirms
   in a running game that the change flag misses most writes.
 
+### Fourth capture, with collision shapes and the item map
+
+Same setup, 90 seconds. One `fg_map` at the first frame: 56 blocks (the
+7x8 block table, border included), 887 non-empty item tiles. 504 collider
+snapshots, at most 5 colliders at once, all upright cylinders:
+
+- The player's cylinder: radius 20, height 60 (separate from the radius 18
+  used for wall checks).
+- Other characters: radius 20 to 25, height 35 to 60, depending on the
+  character and its pose (`status` radius 20, height 30, weight 0 for the
+  same profile).
+- No collider reported hitting another during the demo.
+
 ## Limits
 
 - Title demo only so far: no player input, no furniture, no indoor scenes,
   no borderless acres.
 - One row per frame records only the last collision check if there were
   several (none seen yet).
-- Actor collision shapes (cylinders) are not recorded yet, only positions.
-- Field items are recorded only when written, not as a full map at start.
+- Sphere and triangle colliders are logged by type only (none seen yet).
+- Profile numbers are logged raw; naming them is analysis work.
